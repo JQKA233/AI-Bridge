@@ -17,6 +17,11 @@
 #define VL53L1X_PERIOD_MS     100
 #define VL53L1X_POLL_DELAY_MS 20
 
+#define GPIO_OUTPUT_4         GPIO_NUM_4
+#define GPIO_OUTPUT_5         GPIO_NUM_5
+#define GPIO_OUTPUT_6         GPIO_NUM_6
+#define GPIO_OUTPUT_7         GPIO_NUM_7
+
 static const char *TAG = "vl53l1x_demo";
 
 static void sensor_task(void *arg)
@@ -77,10 +82,46 @@ static void sensor_task(void *arg)
             data.peak_signal_mcps,
             data.ambient_mcps,
             data.stream_count);
+        
+        // 根据距离控制GPIO输出
+        if (data.range_mm <= 1000) {
+            // 距离小于等于1000mm，输出0110
+            gpio_set_level(GPIO_OUTPUT_4, 0);
+            gpio_set_level(GPIO_OUTPUT_5, 1);
+            gpio_set_level(GPIO_OUTPUT_6, 1);
+            gpio_set_level(GPIO_OUTPUT_7, 0);
+        } else {
+            // 距离大于1000mm，输出0000
+            gpio_set_level(GPIO_OUTPUT_4, 0);
+            gpio_set_level(GPIO_OUTPUT_5, 0);
+            gpio_set_level(GPIO_OUTPUT_6, 0);
+            gpio_set_level(GPIO_OUTPUT_7, 0);
+        }
     }
+}
+
+static void init_gpio_outputs(void)
+{
+    // 配置GPIO 4-7为输出模式
+    gpio_config_t io_conf = {
+        .pin_bit_mask = (1ULL << GPIO_OUTPUT_4) | (1ULL << GPIO_OUTPUT_5) | 
+                        (1ULL << GPIO_OUTPUT_6) | (1ULL << GPIO_OUTPUT_7),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE
+    };
+    gpio_config(&io_conf);
+    
+    // 初始化为0000
+    gpio_set_level(GPIO_OUTPUT_4, 0);
+    gpio_set_level(GPIO_OUTPUT_5, 0);
+    gpio_set_level(GPIO_OUTPUT_6, 0);
+    gpio_set_level(GPIO_OUTPUT_7, 0);
 }
 
 void app_main(void)
 {
+    init_gpio_outputs();
     xTaskCreate(sensor_task, "sensor_task", 4096, NULL, 5, NULL);
 }
